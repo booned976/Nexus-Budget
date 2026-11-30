@@ -12,7 +12,9 @@ Works on Android 8.0 and newer.
 
 ## Getting the app
 
-Every push that changes this folder builds an APK on GitHub Actions (workflow **Nourish app**). Open the latest run, download the `nourish-apk` artifact, unzip it and open `nourish.apk` on your phone (allow installing from your browser or file manager when asked).
+On your Android phone, tap **[Download Nourish](https://github.com/booned976/Nexus-Budget/releases/download/nourish/nourish.apk)**, then open the downloaded file. If Android asks, allow your browser or Files app to install apps.
+
+The link always points to the newest build: the **Nourish app** workflow republishes it on every push that changes this folder.
 
 ## Building it yourself
 

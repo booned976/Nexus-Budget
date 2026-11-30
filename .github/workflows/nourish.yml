@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: nourish-${{ github.ref }}
@@ -61,6 +61,18 @@ jobs:
           name: nourish-apk
           path: nutrition-tracker/nourish.apk
           if-no-files-found: error
+
+      # A fixed download link for phones: .../releases/download/nourish/nourish.apk
+      # Marked as a pre-release so it never replaces the budget app's "latest" release.
+      - name: Publish download link
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nourish --cleanup-tag --yes || true
+          gh release create nourish nourish.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Nourish (nutrition and water tracker)" \
+            --notes "Tap nourish.apk below on your Android phone to download and install. Built from ${GITHUB_SHA::7}."
 
       - name: Upload test reports
         if: failure()

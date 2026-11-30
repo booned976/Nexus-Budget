@@ -1,0 +1,70 @@
+name: Nourish app
+
+# Builds the nutrition and water tracker in nutrition-tracker/ and uploads an installable APK.
+on:
+  push:
+    paths: ["nutrition-tracker/**", ".github/workflows/nourish.yml"]
+  pull_request:
+    paths: ["nutrition-tracker/**", ".github/workflows/nourish.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nourish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: nutrition-tracker
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Optional: add a NOURISH_SIGNING_KEY secret (a base64-encoded PKCS12 keystore, alias "nourish")
+      # so every build is signed the same way and installs over the last one, keeping your logs.
+      - name: Prepare signing and version
+        env:
+          SIGNING_KEY: ${{ secrets.NOURISH_SIGNING_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            printf '%s' "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/nourish.p12"
+            echo "NOURISH_KEYSTORE_FILE=$RUNNER_TEMP/nourish.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No NOURISH_SIGNING_KEY secret, so this APK is signed with a temporary key. Updates will need a reinstall."
+          fi
+          echo "NOURISH_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "NOURISH_VERSION_NAME=1.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Build APK
+        run: |
+          ./gradlew :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk nourish.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nourish-apk
+          path: nutrition-tracker/nourish.apk
+          if-no-files-found: error
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nourish-test-reports
+          path: nutrition-tracker/app/build/reports/tests/
